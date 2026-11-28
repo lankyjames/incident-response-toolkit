@@ -1,0 +1,27 @@
+// Summarize every IP address a user signed in from during a window, with first and last
+// seen times, so unfamiliar addresses and the first suspicious success stand out.
+// Product:  Log Analytics / Microsoft Sentinel (SigninLogs, AADNonInteractiveUserSignInLogs).
+// Use:      Widen WindowStart until the earliest suspicious IP has a known-good period
+//           before it. ResultType 0 = success.
+// Status:   Statically reviewed; not run against a live workspace.
+let TargetUpn = "user@contoso.com";
+let WindowStart = datetime(2026-01-01T00:00:00Z);
+let WindowEnd = datetime(2026-01-31T23:59:59Z);
+union
+    (SigninLogs | extend SignInType = "Interactive"),
+    (AADNonInteractiveUserSignInLogs | extend SignInType = "NonInteractive")
+| where TimeGenerated between (WindowStart .. WindowEnd)
+| where UserPrincipalName =~ TargetUpn
+| summarize FirstSeen = min(TimeGenerated),
+            LastSeen = max(TimeGenerated),
+            SignIns = count(),
+            Successes = countif(ResultType == "0"),
+            Failures = countif(ResultType != "0"),
+            ResultCodes = make_set(ResultType, 20),
+            Apps = make_set(AppDisplayName, 20),
+            ClientApps = make_set(ClientAppUsed, 10),
+            UserAgents = make_set(UserAgent, 10),
+            SessionIds = make_set(SessionId, 20),
+            SignInTypes = make_set(SignInType)
+    by IPAddress, Location
+| order by FirstSeen asc

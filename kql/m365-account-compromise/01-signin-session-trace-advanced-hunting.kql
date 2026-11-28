@@ -1,0 +1,21 @@
+// Trace one sign-in session across interactive and non-interactive Entra ID sign-ins.
+// Product:  Microsoft Defender XDR advanced hunting (table EntraIdSignInEvents,
+//           formerly AADSignInEventsBeta). Requires Microsoft Entra ID P2.
+// Use:      Find the SessionId on a suspicious sign-in (Entra admin center > sign-in log
+//           > Basic info), paste it below, and look for the EARLIEST row: that is the
+//           closest you can get to the sign-in that created the session. A different
+//           UniqueTokenId per row is normal; the SessionId is what stays constant.
+// Status:   Statically reviewed; not run against a live tenant.
+let TargetUpn = "user@contoso.com";
+let TargetSessionId = "00000000-0000-0000-0000-000000000000";
+let LookBack = 30d;
+EntraIdSignInEvents
+| where Timestamp > ago(LookBack)
+| where AccountUpn =~ TargetUpn
+| where SessionId == TargetSessionId
+| project Timestamp, ErrorCode, IPAddress, Country, State, City,
+          Application, ApplicationId, ResourceDisplayName, ClientAppUsed, LogonType,
+          Browser, OSPlatform, UserAgent, AuthenticationRequirement,
+          AuthenticationProcessingDetails, TokenIssuerType, ConditionalAccessStatus,
+          SessionId, UniqueTokenId, CorrelationId, RequestId
+| order by Timestamp asc

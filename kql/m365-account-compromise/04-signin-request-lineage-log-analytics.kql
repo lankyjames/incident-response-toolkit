@@ -1,0 +1,21 @@
+// Follow the request lineage of one sign-in: every event that shares its CorrelationId
+// or points back to it through OriginalRequestId.
+// Product:  Log Analytics / Microsoft Sentinel (SigninLogs, AADNonInteractiveUserSignInLogs).
+// Use:      Paste the Request ID (Id) or Correlation ID from a suspicious sign-in.
+// Status:   Statically reviewed; not run against a live workspace.
+let TargetUpn = "user@contoso.com";
+let TargetRequestId = "00000000-0000-0000-0000-000000000000";
+let TargetCorrelationId = "00000000-0000-0000-0000-000000000000";
+let LookBack = 30d;
+union
+    (SigninLogs | extend SignInType = "Interactive"),
+    (AADNonInteractiveUserSignInLogs | extend SignInType = "NonInteractive")
+| where TimeGenerated > ago(LookBack)
+| where UserPrincipalName =~ TargetUpn
+| where Id == TargetRequestId
+     or OriginalRequestId == TargetRequestId
+     or CorrelationId == TargetCorrelationId
+| project TimeGenerated, SignInType, ResultType, ResultDescription, IPAddress,
+          AppDisplayName, ClientAppUsed, IsInteractive, AuthenticationRequirement,
+          UserAgent, SessionId, UniqueTokenIdentifier, Id, OriginalRequestId, CorrelationId
+| order by TimeGenerated asc

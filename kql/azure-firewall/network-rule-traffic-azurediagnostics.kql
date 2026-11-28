@@ -1,0 +1,44 @@
+// Azure Firewall network and DNAT rule log entries between two address sets.
+// Mode:     Legacy diagnostics (AzureDiagnostics table, category AzureFirewallNetworkRule),
+//           where every detail is inside the free-text msg_s column.
+// Credit:   The msg_s field layout follows Microsoft's published "Network rule log data"
+//           sample query for AzureDiagnostics (see kql/README.md, "Credit"). This
+//           version extracts the fields with regular expressions and adds the filters.
+// Use:      Put CIDR ranges in SideA / SideB (a single host is x.x.x.x/32; any address is
+//           0.0.0.0/0). EitherDirection = true also returns traffic from SideB to SideA.
+//           DenyOnly = true limits results to denied packets.
+// Limits:   IPv4 only. Results are only as complete as the diagnostic setting.
+// Status:   Statically reviewed; not run against a live workspace.
+let LookBack = 4h;
+let SideA = dynamic(["192.0.2.0/24"]);
+let SideB = dynamic(["198.51.100.21/32"]);
+let EitherDirection = true;
+let DenyOnly = false;
+AzureDiagnostics
+| where TimeGenerated > ago(LookBack)
+| where Category == "AzureFirewallNetworkRule"
+| where OperationName in ("AzureFirewallNetworkRuleLog", "AzureFirewallNatRuleLog")
+// Example messages:
+//   TCP request from 192.0.2.4:50123 to 198.51.100.21:443. Action: Deny. Policy: p. Rule Collection Group: g. Rule Collection: c. Rule: r
+//   ICMP Type=8 request from 192.0.2.4 to 198.51.100.21. Action: Allow. ...
+//   TCP request from 203.0.113.5:50000 to 198.51.100.1:3389 was DNAT'ed to 192.0.2.10:3389. Policy: ...
+| extend Protocol        = extract(@"^(\w+)", 1, msg_s),
+         SourceIp        = extract(@"request from (\d{1,3}(?:\.\d{1,3}){3})", 1, msg_s),
+         SourcePort      = toint(extract(@"request from \d{1,3}(?:\.\d{1,3}){3}:(\d+)", 1, msg_s)),
+         DestinationIp   = extract(@" to (\d{1,3}(?:\.\d{1,3}){3})", 1, msg_s),
+         DestinationPort = toint(extract(@" to \d{1,3}(?:\.\d{1,3}){3}:(\d+)", 1, msg_s)),
+         TranslatedIp    = extract(@"DNAT'ed to (\d{1,3}(?:\.\d{1,3}){3})", 1, msg_s),
+         TranslatedPort  = toint(extract(@"DNAT'ed to \d{1,3}(?:\.\d{1,3}){3}:(\d+)", 1, msg_s)),
+         Action          = extract(@"Action: (\w+)", 1, msg_s),
+         Policy          = extract(@"Policy: ([^.]+)\.", 1, msg_s),
+         RuleCollectionGroup = extract(@"Rule Collection Group: ([^.]+)\.", 1, msg_s),
+         RuleCollection  = extract(@"Rule Collection: ([^.]+)\.", 1, msg_s),
+         Rule            = trim_end(@"\.", extract(@"\. Rule: (.+)$", 1, msg_s))
+| extend Action = iff(isempty(Action) and isnotempty(TranslatedIp), "Dnat", Action)
+| where (ipv4_is_in_any_range(SourceIp, SideA) and ipv4_is_in_any_range(DestinationIp, SideB))
+     or (EitherDirection and ipv4_is_in_any_range(SourceIp, SideB) and ipv4_is_in_any_range(DestinationIp, SideA))
+| where not(DenyOnly) or Action =~ "Deny"
+| project TimeGenerated, Protocol, SourceIp, SourcePort, DestinationIp, DestinationPort,
+          Action, TranslatedIp, TranslatedPort, Policy, RuleCollectionGroup, RuleCollection,
+          Rule, msg_s
+| order by TimeGenerated desc

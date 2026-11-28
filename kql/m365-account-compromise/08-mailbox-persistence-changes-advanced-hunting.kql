@@ -1,0 +1,19 @@
+// Inbox rule, forwarding and mailbox permission changes made by or for the account.
+// Product:  Microsoft Defender XDR advanced hunting (CloudAppEvents; requires the
+//           Microsoft 365 app connector in Defender for Cloud Apps).
+// Use:      Compare each change's IP address with the suspicious sign-in IPs.
+// Status:   Statically reviewed; not run against a live tenant.
+let TargetUpn = "user@contoso.com";
+let LookBack = 30d;
+let PersistenceOperations = dynamic([
+    "New-InboxRule", "Set-InboxRule", "Enable-InboxRule", "Remove-InboxRule", "UpdateInboxRules",
+    "Set-Mailbox", "Add-MailboxPermission", "Add-RecipientPermission", "Set-OwaMailboxPolicy"]);
+CloudAppEvents
+| where Timestamp > ago(LookBack)
+| where ActionType in (PersistenceOperations)
+| extend Actor = tostring(RawEventData.UserId),
+         TargetObject = tostring(RawEventData.ObjectId),
+         Parameters = tostring(RawEventData.Parameters)
+| where Actor =~ TargetUpn or TargetObject has TargetUpn
+| project Timestamp, ActionType, Actor, TargetObject, IPAddress, Parameters, Application
+| order by Timestamp asc

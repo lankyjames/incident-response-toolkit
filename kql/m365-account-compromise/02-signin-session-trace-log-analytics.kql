@@ -1,0 +1,30 @@
+// Trace one sign-in session across interactive and non-interactive sign-ins.
+// Product:  Log Analytics / Microsoft Sentinel with Entra ID diagnostic settings sending
+//           SigninLogs and AADNonInteractiveUserSignInLogs.
+// Notes:    In AADNonInteractiveUserSignInLogs, DeviceDetail, LocationDetails and
+//           AuthenticationDetails are strings, while in SigninLogs they are dynamic.
+//           Both legs convert them to strings so the union keeps one column each.
+// Status:   Statically reviewed; not run against a live workspace.
+let TargetUpn = "user@contoso.com";
+let TargetSessionId = "00000000-0000-0000-0000-000000000000";
+let LookBack = 30d;
+let Interactive = SigninLogs
+    | where TimeGenerated > ago(LookBack)
+    | where UserPrincipalName =~ TargetUpn and SessionId == TargetSessionId
+    | extend SignInType = "Interactive",
+             DeviceDetailText = tostring(DeviceDetail),
+             LocationText = tostring(LocationDetails),
+             AuthDetailsText = tostring(AuthenticationDetails);
+let NonInteractive = AADNonInteractiveUserSignInLogs
+    | where TimeGenerated > ago(LookBack)
+    | where UserPrincipalName =~ TargetUpn and SessionId == TargetSessionId
+    | extend SignInType = "NonInteractive",
+             DeviceDetailText = tostring(DeviceDetail),
+             LocationText = tostring(LocationDetails),
+             AuthDetailsText = tostring(AuthenticationDetails);
+union Interactive, NonInteractive
+| project TimeGenerated, SignInType, ResultType, ResultDescription, IPAddress, Location,
+          AppDisplayName, ResourceDisplayName, ClientAppUsed, AuthenticationRequirement,
+          UserAgent, DeviceDetailText, LocationText, AuthDetailsText,
+          SessionId, UniqueTokenIdentifier, CorrelationId, OriginalRequestId, Id
+| order by TimeGenerated asc

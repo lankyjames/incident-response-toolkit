@@ -1,0 +1,15 @@
+LogName,Id,OffsetMinutes,ProviderName,Level,MachineName,UserId,RecordId,Message,PropertyValues
+Security,4624,-10,Microsoft-Windows-Security-Auditing,Information,srv-app01.corp.example.com,,1001,An account was successfully logged on.\nAccount Name: svc-example\nSource Network Address: 192.0.2.10\nLogon Type: 3,svc-example;192.0.2.10;3
+Security,4688,-5,Microsoft-Windows-Security-Auditing,Information,srv-app01.corp.example.com,,1002,A new process has been created.\nNew Process Name: C:\Windows\System32\cmd.exe\nProcess Command Line: cmd.exe /c whoami,
+Security,4799,-3,Microsoft-Windows-Security-Auditing,Information,srv-app01.corp.example.com,,1003,A security-enabled local group membership was enumerated.,
+Security,4624,-45,Microsoft-Windows-Security-Auditing,Information,srv-app01.corp.example.com,,990,An account was successfully logged on.\nSource Network Address: 192.0.2.10,svc-example;192.0.2.10
+Security,4769,40,Microsoft-Windows-Security-Auditing,Information,srv-app01.corp.example.com,,1100,A Kerberos service ticket was requested.,
+Microsoft-Windows-Sysmon/Operational,10,-2,Microsoft-Windows-Sysmon,Information,srv-app01.corp.example.com,S-1-5-18,2001,Process accessed:\nSourceImage: C:\Program Files\ExampleAgent\agent.exe\nTargetImage: C:\Windows\system32\lsass.exe\nGrantedAccess: 0x1410,
+Microsoft-Windows-Sysmon/Operational,10,-1,Microsoft-Windows-Sysmon,Information,srv-app01.corp.example.com,S-1-5-18,2002,Process accessed:\nSourceImage: C:\Windows\system32\lsass.exe\nTargetImage: C:\Windows\system32\svchost.exe\nGrantedAccess: 0x1000,
+Microsoft-Windows-Sysmon/Operational,8,1,Microsoft-Windows-Sysmon,Information,srv-app01.corp.example.com,S-1-5-18,2003,CreateRemoteThread detected:\nSourceImage: C:\Users\Public\example.exe\nTargetImage: C:\Windows\explorer.exe,
+Microsoft-Windows-Sysmon/Operational,18,2,Microsoft-Windows-Sysmon,Information,srv-app01.corp.example.com,S-1-5-18,2004,Pipe Connected:\nPipeName: \samr\nImage: System,
+Microsoft-Windows-Sysmon/Operational,18,3,Microsoft-Windows-Sysmon,Information,srv-app01.corp.example.com,S-1-5-18,2005,Pipe Connected:\nPipeName: \examplepipe\nImage: C:\Program Files\ExampleApp\app.exe,
+Microsoft-Windows-Sysmon/Operational,3,4,Microsoft-Windows-Sysmon,Information,srv-app01.corp.example.com,S-1-5-18,2006,Network connection detected:\nImage: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe\nDestinationIp: 192.0.2.10\nDestinationPort: 445,powershell.exe;192.0.2.10;445
+System,7045,5,Service Control Manager,Information,srv-app01.corp.example.com,,3001,A service was installed in the system.\nService Name: ExampleUpdater,
+System,7036,6,Service Control Manager,Information,srv-app01.corp.example.com,,3002,The Example Updater service entered the running state.,
+Application,1000,7,Application Error,Error,srv-app01.corp.example.com,,4001,Faulting application example.exe while contacting srv-file01.corp.example.com,

@@ -1,0 +1,4 @@
+
+========== LAUNCH AGENT AND DAEMON PLISTS ==========
+/Library/LaunchDaemons/com.example.backup.plist
+/Library/LaunchAgents/com.example.screen-record-helper.plist

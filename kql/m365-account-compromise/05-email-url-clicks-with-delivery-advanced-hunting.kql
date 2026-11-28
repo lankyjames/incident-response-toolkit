@@ -1,0 +1,25 @@
+// URL clicks by the user, joined to the email that delivered each link.
+// Product:  Microsoft Defender XDR advanced hunting with Defender for Office 365
+//           (UrlClickEvents requires Safe Links; EmailEvents requires Defender for
+//           Office 365 Plan 2 or Microsoft 365 E5).
+// Use:      Set WindowEnd to the first suspicious sign-in; a phishing click usually
+//           shortly precedes it.
+// Status:   Statically reviewed; not run against a live tenant.
+let TargetUpn = "user@contoso.com";
+let WindowStart = datetime(2026-01-01T00:00:00Z);
+let WindowEnd = datetime(2026-01-31T23:59:59Z);
+UrlClickEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where AccountUpn =~ TargetUpn
+| project ClickTime = Timestamp, Url, UrlChain, ActionType, IsClickedThrough,
+          ClickThreatTypes = ThreatTypes, DetectionMethods, ClickIp = IPAddress,
+          Workload, NetworkMessageId
+| join kind=leftouter (
+    EmailEvents
+    | where Timestamp between ((WindowStart - 7d) .. WindowEnd)
+    | where RecipientEmailAddress =~ TargetUpn
+    | project NetworkMessageId, EmailTime = Timestamp, Subject, SenderFromAddress,
+              SenderIPv4, DeliveryAction, DeliveryLocation, EmailThreatTypes = ThreatTypes
+    ) on NetworkMessageId
+| project-away NetworkMessageId1
+| order by ClickTime asc

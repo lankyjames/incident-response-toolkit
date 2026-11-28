@@ -1,0 +1,23 @@
+// Messages the user received in a window, with the URLs they contained, flagged where
+// Defender classified the message as phishing or malware.
+// Product:  Microsoft Defender XDR advanced hunting with Defender for Office 365
+//           (EmailEvents, EmailUrlInfo).
+// Status:   Statically reviewed; not run against a live tenant.
+let TargetUpn = "user@contoso.com";
+let WindowStart = datetime(2026-01-01T00:00:00Z);
+let WindowEnd = datetime(2026-01-31T23:59:59Z);
+let OnlyThreats = false;   // true = only messages with a phish or malware verdict
+EmailEvents
+| where Timestamp between (WindowStart .. WindowEnd)
+| where RecipientEmailAddress =~ TargetUpn
+| where not(OnlyThreats) or ThreatTypes has_any ("Phish", "Malware")
+| project NetworkMessageId, Timestamp, Subject, SenderFromAddress, SenderIPv4,
+          DeliveryAction, DeliveryLocation, ThreatTypes
+| join kind=inner (
+    EmailUrlInfo
+    | where Timestamp between (WindowStart .. WindowEnd)
+    | project NetworkMessageId, Url, UrlDomain, UrlLocation
+    ) on NetworkMessageId
+| project Timestamp, Subject, SenderFromAddress, SenderIPv4, ThreatTypes,
+          DeliveryAction, DeliveryLocation, UrlDomain, Url, UrlLocation
+| order by Timestamp asc

@@ -1,0 +1,157 @@
+<!--
+  Sysmon investigation configuration: credential-access attribution.
+
+  Purpose: record WHICH process opens LSASS, injects threads, touches credential
+  related registry keys or named pipes, so that an EDR "credential access" or
+  "lateral movement" alert can be attributed to a source process.
+
+  This configuration only OBSERVES. It does not block anything and nothing in this
+  toolkit reads LSASS memory.
+
+  Notes on Sysmon filter semantics (see the Sysmon documentation):
+  - An EMPTY filter with onmatch="include" logs NOTHING for that event type.
+    To log every event of a type, use an empty filter with onmatch="exclude".
+  - Every filter here sits inside an explicit RuleGroup so the AND/OR relation
+    between conditions is stated rather than implied.
+  - Install-SysmonInvestigation.ps1 can append host, IP and process watch rules
+    to the RuleGroups whose name starts with "Watch". Edit by hand if you prefer.
+
+  This is deliberately broader than a production baseline. Run it for the duration
+  of an investigation, then restore your normal configuration.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256,IMPHASH</HashAlgorithms>
+
+  <EventFiltering>
+
+    <!-- Event ID 1: process creation for tools commonly seen in credential access and
+         lateral movement, or with credential-related command lines. -->
+    <RuleGroup name="ProcessCreate-Tools" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Image condition="end with">\powershell.exe</Image>
+        <Image condition="end with">\pwsh.exe</Image>
+        <Image condition="end with">\cmd.exe</Image>
+        <Image condition="end with">\wscript.exe</Image>
+        <Image condition="end with">\cscript.exe</Image>
+        <Image condition="end with">\rundll32.exe</Image>
+        <Image condition="end with">\regsvr32.exe</Image>
+        <Image condition="end with">\mshta.exe</Image>
+        <Image condition="end with">\wmic.exe</Image>
+        <Image condition="end with">\net.exe</Image>
+        <Image condition="end with">\net1.exe</Image>
+        <Image condition="end with">\sc.exe</Image>
+        <Image condition="end with">\schtasks.exe</Image>
+        <Image condition="end with">\reg.exe</Image>
+        <Image condition="end with">\whoami.exe</Image>
+        <Image condition="end with">\nltest.exe</Image>
+        <Image condition="end with">\vssadmin.exe</Image>
+        <Image condition="end with">\diskshadow.exe</Image>
+        <Image condition="end with">\ntdsutil.exe</Image>
+        <Image condition="end with">\procdump.exe</Image>
+        <Image condition="end with">\procdump64.exe</Image>
+        <Image condition="end with">\rdrleakdiag.exe</Image>
+        <CommandLine condition="contains any">lsass;comsvcs;minidump;ntds.dit;reg save;shadowcopy;\SAM;\SECURITY;admin$</CommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Event ID 1: additional process names supplied at install time. -->
+    <RuleGroup name="WatchProcessCreate" groupRelation="or">
+      <ProcessCreate onmatch="include">
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Event ID 3: network connections made by scripting and remote-execution tools. -->
+    <RuleGroup name="NetworkConnect-Tools" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="end with">\powershell.exe</Image>
+        <Image condition="end with">\pwsh.exe</Image>
+        <Image condition="end with">\wmic.exe</Image>
+        <Image condition="end with">\rundll32.exe</Image>
+        <Image condition="end with">\regsvr32.exe</Image>
+        <Image condition="end with">\mshta.exe</Image>
+        <DestinationPort condition="is any">135;445;5985;5986</DestinationPort>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- Event ID 3: connections to or from hosts and IP addresses of interest. -->
+    <RuleGroup name="WatchNetworkConnect" groupRelation="or">
+      <NetworkConnect onmatch="include">
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- Event ID 7: modules associated with memory dumping or credential APIs, and
+         print spooler driver loads. Can be noisy; trim if needed. -->
+    <RuleGroup name="ImageLoad-CredentialModules" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <ImageLoaded condition="end with">\comsvcs.dll</ImageLoaded>
+        <ImageLoaded condition="end with">\dbgcore.dll</ImageLoaded>
+        <ImageLoaded condition="end with">\samlib.dll</ImageLoaded>
+        <ImageLoaded condition="end with">\vaultcli.dll</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+    <RuleGroup name="ImageLoad-PrintSpoolerDrivers" groupRelation="and">
+      <ImageLoad onmatch="include">
+        <Image condition="end with">\spoolsv.exe</Image>
+        <ImageLoaded condition="contains">\spool\drivers\</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+
+    <!-- Event ID 8: every CreateRemoteThread (empty exclude filter = log all). -->
+    <RuleGroup name="CreateRemoteThread-All" groupRelation="or">
+      <CreateRemoteThread onmatch="exclude">
+      </CreateRemoteThread>
+    </RuleGroup>
+
+    <!-- Event ID 10: EVERY open of LSASS, regardless of source process.
+         This is the core attribution rule. Filtering by source would hide the
+         unknown process you are trying to find. -->
+    <RuleGroup name="ProcessAccess-LSASS" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="end with">\lsass.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- Event ID 11: dump files and scripts dropped in common staging folders. -->
+    <RuleGroup name="FileCreate-Staging" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with">.dmp</TargetFilename>
+        <TargetFilename condition="contains">\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="contains">\Users\Public\</TargetFilename>
+        <TargetFilename condition="contains">\spool\drivers\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- Event IDs 12, 13, 14: credential and persistence related registry keys. -->
+    <RuleGroup name="Registry-CredentialAndPersistence" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\Control\Lsa</TargetObject>
+        <TargetObject condition="begin with">HKLM\SAM\</TargetObject>
+        <TargetObject condition="begin with">HKLM\SECURITY\</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="end with">\ImagePath</TargetObject>
+        <TargetObject condition="contains">\Control\Print\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- Event IDs 17, 18: RPC named pipes used for remote SAM/LSA queries, service
+         control, task scheduling and registry access. -->
+    <RuleGroup name="Pipe-RemoteAdministration" groupRelation="or">
+      <PipeEvent onmatch="include">
+        <PipeName condition="contains any">samr;lsarpc;lsass;netlogon;svcctl;atsvc;winreg;srvsvc;wkssvc;spoolss;eventlog</PipeName>
+      </PipeEvent>
+    </RuleGroup>
+
+    <!-- Event ID 22: DNS queries for hosts of interest (populated at install time). -->
+    <RuleGroup name="WatchDnsQuery" groupRelation="or">
+      <DnsQuery onmatch="include">
+      </DnsQuery>
+    </RuleGroup>
+
+    <!-- Event ID 25: every process tampering detection (empty exclude = log all). -->
+    <RuleGroup name="ProcessTampering-All" groupRelation="or">
+      <ProcessTampering onmatch="exclude">
+      </ProcessTampering>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

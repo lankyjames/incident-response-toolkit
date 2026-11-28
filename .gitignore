@@ -1,0 +1,12 @@
+# Collected evidence and run output must never be committed
+*.zip
+*.evtx
+output/
+evidence/
+logs/
+*.log
+*-actions.csv
+TestResults/
+testResults.xml
+.DS_Store
+Thumbs.db

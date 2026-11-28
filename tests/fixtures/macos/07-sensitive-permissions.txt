@@ -1,0 +1,8 @@
+
+========== MACOS PRIVACY PERMISSION DECISIONS (TCC) ==========
+
+DATABASE: ~/Library/Application Support/com.apple.TCC/TCC.db
+permission | client | decision | reason_code | last_changed_utc
+ACCESSIBILITY | com.example.helper | ALLOWED | 2 | 2026-01-05 10:00:00
+SCREEN CAPTURE | com.anydesk.anydeskmacos | ALLOWED | 2 | 2026-01-05 10:01:00
+MICROPHONE | com.example.recorder | DENIED | 2 | 2026-01-05 10:02:00

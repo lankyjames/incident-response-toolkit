@@ -1,0 +1,27 @@
+// What the user's browser launched or connected to on their device around the
+// suspected phishing interaction.
+// Product:  Microsoft Defender XDR advanced hunting with Defender for Endpoint
+//           (DeviceProcessEvents, DeviceNetworkEvents). Without an EDR on the device,
+//           use whatever endpoint telemetry you have instead.
+// Status:   Statically reviewed; not run against a live tenant.
+let TargetDevice = "workstation01.corp.contoso.com";
+let WindowStart = datetime(2026-01-01T00:00:00Z);
+let WindowEnd = datetime(2026-01-31T23:59:59Z);
+let Browsers = dynamic(["msedge.exe", "chrome.exe", "firefox.exe", "brave.exe", "opera.exe"]);
+let ChildProcesses = DeviceProcessEvents
+    | where Timestamp between (WindowStart .. WindowEnd)
+    | where DeviceName =~ TargetDevice
+    | where InitiatingProcessFileName in~ (Browsers)
+    | where FileName !in~ (Browsers)          // skip the browser's own helper processes
+    | project Timestamp, Activity = "ChildProcess", FileName, ProcessCommandLine,
+              InitiatingProcessFileName, AccountName, RemoteUrl = "", RemoteIP = "", RemotePort = int(null);
+let Connections = DeviceNetworkEvents
+    | where Timestamp between (WindowStart .. WindowEnd)
+    | where DeviceName =~ TargetDevice
+    | where InitiatingProcessFileName in~ (Browsers)
+    | where isnotempty(RemoteUrl)
+    | project Timestamp, Activity = "Connection", FileName = "", ProcessCommandLine = "",
+              InitiatingProcessFileName, AccountName = InitiatingProcessAccountName,
+              RemoteUrl, RemoteIP, RemotePort;
+union ChildProcesses, Connections
+| order by Timestamp asc

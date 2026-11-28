@@ -1,0 +1,7 @@
+COMMAND: ps -ww -axo pid,ppid,user,comm
+
+  PID  PPID USER     COMM
+    1     0 root     /sbin/launchd
+  412     1 root     /Library/ExampleMDM/bin/jamf-agent-sample
+  733     1 alex     /Applications/AnyDesk.app/Contents/MacOS/AnyDesk
+  901     1 alex     /Applications/Notes.app/Contents/MacOS/Notes

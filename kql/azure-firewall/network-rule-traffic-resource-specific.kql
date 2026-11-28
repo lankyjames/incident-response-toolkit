@@ -1,0 +1,23 @@
+// Azure Firewall network and DNAT rule log entries between two address sets.
+// Mode:     Resource-specific (structured) logs: tables AZFWNetworkRule and AZFWNatRule.
+//           Prefer this mode for new deployments; no message parsing is needed.
+// Use:      Same parameters as network-rule-traffic-azurediagnostics.kql.
+// Status:   Statically reviewed; not run against a live workspace.
+let LookBack = 4h;
+let SideA = dynamic(["192.0.2.0/24"]);
+let SideB = dynamic(["198.51.100.21/32"]);
+let EitherDirection = true;
+let DenyOnly = false;
+union isfuzzy=true
+    (AZFWNetworkRule
+     | extend LogType = "NetworkRule", TranslatedIp = "", TranslatedPort = int(null)),
+    (AZFWNatRule
+     | extend LogType = "NatRule", Action = "Dnat", ActionReason = "")
+| where TimeGenerated > ago(LookBack)
+| where (ipv4_is_in_any_range(SourceIp, SideA) and ipv4_is_in_any_range(DestinationIp, SideB))
+     or (EitherDirection and ipv4_is_in_any_range(SourceIp, SideB) and ipv4_is_in_any_range(DestinationIp, SideA))
+| where not(DenyOnly) or Action =~ "Deny"
+| project TimeGenerated, LogType, Protocol, SourceIp, SourcePort, DestinationIp,
+          DestinationPort, Action, ActionReason, TranslatedIp, TranslatedPort, Policy,
+          RuleCollectionGroup, RuleCollection, Rule
+| order by TimeGenerated desc

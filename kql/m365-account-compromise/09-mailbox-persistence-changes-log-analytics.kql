@@ -1,0 +1,21 @@
+// Inbox rule, forwarding and mailbox permission changes from the Office 365 unified
+// audit log, plus sign-in-adjacent mailbox activity (sends and deletions).
+// Product:  Microsoft Sentinel with the Microsoft 365 (Office 365) connector (OfficeActivity).
+//           MailItemsAccessed appears only where mailbox auditing records it (licence
+//           dependent); its absence is not proof that mail was not read.
+// Status:   Statically reviewed; not run against a live workspace.
+let TargetUpn = "user@contoso.com";
+let WindowStart = datetime(2026-01-01T00:00:00Z);
+let WindowEnd = datetime(2026-01-31T23:59:59Z);
+let Operations = dynamic([
+    "New-InboxRule", "Set-InboxRule", "Enable-InboxRule", "Remove-InboxRule", "UpdateInboxRules",
+    "Set-Mailbox", "Add-MailboxPermission", "Add-RecipientPermission",
+    "Send", "SendAs", "SendOnBehalf", "SoftDelete", "HardDelete", "MoveToDeletedItems",
+    "MailItemsAccessed"]);
+OfficeActivity
+| where TimeGenerated between (WindowStart .. WindowEnd)
+| where Operation in (Operations)
+| where UserId =~ TargetUpn or MailboxOwnerUPN =~ TargetUpn
+| project TimeGenerated, Operation, UserId, MailboxOwnerUPN, ClientIP, ResultStatus,
+          ClientInfoString, Parameters, Item = tostring(AffectedItems)
+| order by TimeGenerated asc

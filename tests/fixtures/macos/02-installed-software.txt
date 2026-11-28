@@ -1,0 +1,8 @@
+
+========== APPLICATION BUNDLES (non-system locations) ==========
+/Applications/AnyDesk.app
+/Applications/Example Time Doctor Demo.app
+/Applications/Notes.app
+
+========== INSTALLED PACKAGE RECEIPTS ==========
+com.example.sampleapp

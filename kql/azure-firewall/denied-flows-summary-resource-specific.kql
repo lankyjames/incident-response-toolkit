@@ -1,0 +1,19 @@
+// Denied flows from a source range, summarized by destination and port, to see what a
+// host was trying to reach (for example after an alert on that host).
+// Mode:     Resource-specific (AZFWNetworkRule). For legacy mode, run
+//           network-rule-traffic-azurediagnostics.kql with DenyOnly = true and
+//           SideB = 0.0.0.0/0, then summarize the same way.
+// Status:   Statically reviewed; not run against a live workspace.
+let LookBack = 12h;
+let SourceRange = dynamic(["192.0.2.20/32"]);
+AZFWNetworkRule
+| where TimeGenerated > ago(LookBack)
+| where Action =~ "Deny"
+| where ipv4_is_in_any_range(SourceIp, SourceRange)
+| summarize Attempts = count(),
+            FirstSeen = min(TimeGenerated),
+            LastSeen = max(TimeGenerated),
+            Rules = make_set(Rule, 10),
+            Reasons = make_set(ActionReason, 5)
+    by SourceIp, DestinationIp, DestinationPort, Protocol
+| order by Attempts desc
